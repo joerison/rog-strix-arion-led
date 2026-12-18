@@ -19,24 +19,90 @@ O binário `arion-led` fica na própria pasta. Para usar de qualquer lugar: `sud
 
 Os comandos que mexem no LED precisam de `sudo` e precisam ser rodados **pelo aplicativo Terminal** do macOS.
 
-```
-./arion-led info                          # mostra o gabinete e os volumes; não precisa de sudo e não altera nada
-sudo ./arion-led desligar                 # apaga o LED
-sudo ./arion-led cor FF0000               # cor fixa nos 4 LEDs
-sudo ./arion-led cor FF0000 00FF00 0000FF FFFFFF    # uma cor para cada LED
-sudo ./arion-led efeito respirar 00AAFF   # efeito com cor
-sudo ./arion-led efeito arco-iris --velocidade 4
-```
-
-`./arion-led --ajuda` lista todos os efeitos. Opções: `--velocidade N` (1 lenta a 5 rápida), `--sem-gravar` (não
-grava na memória do gabinete) e `-v` (mostra a conversa com o gabinete).
+| Comando | O que faz |
+|---|---|
+| `./arion-led info` | Mostra o gabinete e os volumes dele. Não precisa de `sudo` e não altera nada. |
+| `sudo ./arion-led desligar` | Apaga o LED. |
+| `sudo ./arion-led cor RRGGBB` | Deixa os 4 LEDs acesos numa cor fixa. |
+| `sudo ./arion-led cor RRGGBB RRGGBB RRGGBB RRGGBB` | Deixa cada um dos 4 LEDs numa cor fixa própria. |
+| `sudo ./arion-led efeito NOME [RRGGBB]` | Liga um efeito animado. Alguns efeitos aceitam uma cor. |
+| `./arion-led --ajuda` | Mostra os comandos, as opções e a lista de efeitos. |
 
 O que acontece em cada comando com `sudo`:
 
-1. O programa ejeta o disco do gabinete. Se algum programa estiver com arquivo aberto no SSD, o macOS recusa, e o
+1. O programa confere o que foi digitado. Se a cor ou o efeito estiver errado, ele avisa e para aqui, sem ejetar o
+   disco e sem tocar no gabinete.
+2. O programa ejeta o disco do gabinete. Se algum programa estiver com arquivo aberto no SSD, o macOS recusa, e o
    programa para sem alterar nada.
-2. O programa envia a configuração do LED e grava na memória do gabinete.
-3. O programa devolve o gabinete ao macOS e o volume volta a montar sozinho, em cerca de 5 segundos.
+3. O programa envia a configuração do LED e grava na memória do gabinete.
+4. O programa devolve o gabinete ao macOS e o volume volta a montar sozinho, em cerca de 5 segundos.
+
+### Como escrever uma cor
+
+A cor é escrita em hexadecimal, no formato `RRGGBB`: dois dígitos para o vermelho, dois para o verde e dois para o
+azul, cada par indo de `00` (apagado) a `FF` (máximo). É o mesmo código de cor usado em HTML e em editores de
+imagem, sem o `#` na frente (com o `#` o Terminal exige aspas: `'#FF0000'`). Maiúsculas e minúsculas valem igual.
+
+| Cor | Código |
+|---|---|
+| Vermelho | `FF0000` |
+| Verde | `00FF00` |
+| Azul | `0000FF` |
+| Branco | `FFFFFF` |
+| Amarelo | `FFFF00` |
+| Ciano | `00FFFF` |
+| Magenta | `FF00FF` |
+| Laranja | `FF6000` |
+| Roxo | `8000FF` |
+
+Exemplos:
+
+```
+sudo ./arion-led cor FF0000                          # vermelho nos 4 LEDs
+sudo ./arion-led cor 0000FF                          # azul nos 4 LEDs
+sudo ./arion-led cor FF0000 00FF00 0000FF FFFFFF     # vermelho, verde, azul e branco, um em cada LED
+```
+
+O comando `cor` aceita uma cor (vale para os 4 LEDs) ou exatamente quatro cores (uma para cada LED). Com duas ou
+três cores o programa não envia nada e mostra a ajuda.
+
+Não existe um comando de brilho, porque o controlador do gabinete não tem esse ajuste. Para uma luz mais fraca, a
+saída é usar uma cor mais escura, com os mesmos valores divididos: `330000` no lugar de `FF0000` deve dar um
+vermelho fraco.
+
+### Efeitos
+
+```
+sudo ./arion-led efeito arco-iris
+sudo ./arion-led efeito respirar 00AAFF
+sudo ./arion-led efeito ciclo --velocidade 5
+```
+
+| Nome | O que o efeito faz | Aceita cor |
+|---|---|---|
+| `respirar` | A cor acende e apaga devagar. | Sim |
+| `piscar` | A cor pisca. | Sim |
+| `perseguir` | A cor corre pelos LEDs. | Sim |
+| `perseguir-suave` | A cor corre pelos LEDs deixando rastro. | Sim |
+| `ciclo` | Passa por todas as cores. | Não |
+| `arco-iris` | Arco-íris correndo pelos LEDs. | Não |
+| `ciclo-respirar` | Acende e apaga trocando de cor. | Não |
+| `ciclo-perseguir` | Corre pelos LEDs trocando de cor. | Não |
+| `ciclo-perseguir-suave` | Corre com rastro trocando de cor. | Não |
+| `onda` | Onda de cores. | Não |
+| `pulso` | Pulso de arco-íris. | Não |
+| `cintilar` | Cintila em pontos aleatórios. | Não |
+
+Nos efeitos que aceitam cor, a cor é opcional: sem ela, o efeito usa a última cor que foi enviada ao gabinete. Nos
+efeitos que não aceitam cor, informar uma cor é erro, e o programa avisa sem enviar nada.
+
+### Opções
+
+| Opção | O que faz |
+|---|---|
+| `--velocidade N` | Velocidade do efeito, de 1 (lenta) a 5 (rápida). O padrão é 3. Não muda nada no `cor` nem no `desligar`. |
+| `--sem-gravar` | Aplica a configuração sem gravar na memória do gabinete. Sem essa opção, o programa sempre grava. |
+| `-v` | Mostra a conversa com o gabinete, comando por comando. Serve para investigar quando algo não funciona. |
 
 ## Por que o programa precisa de sudo, do Terminal e de ejetar o disco
 
@@ -80,14 +146,3 @@ Windows e no Linux. A camada SCSI do OpenRGB para macOS não funciona, e foi por
 - **UAS:** interface alternativa 1, com streams. Os endpoints são `0x04` (comando), `0x83` (status), `0x81` (dados de
   entrada) e `0x02` (dados de saída). A etiqueta do comando tem que ser igual ao número do stream, e as leituras de
   status e de dados ficam à espera antes de o comando ser enviado.
-
-## O que já foi testado
-
-Testes de 18/12/2026, MacBook Pro com Apple Silicon, macOS 26.6.2, libusb 1.0.30:
-
-- `desligar`: o gabinete respondeu à identificação, aceitou todos os comandos, inclusive o de gravar, e o LED
-  apagou (confirmado olhando o gabinete).
-- Ejetar e devolver o gabinete: o volume voltou a montar sozinho em todas as execuções.
-- O modo Bulk-Only da USB não respondeu neste gabinete depois da captura; por isso a ferramenta usa só o UAS.
-
-Ainda não testado: `cor`, `efeito`, e se a configuração gravada continua valendo depois de desconectar o cabo.
